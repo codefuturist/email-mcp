@@ -278,6 +278,7 @@ export const AttachmentDownloadConfigSchema = z.object({
 export const SettingsSchema = z.object({
   rate_limit: z.number().int().min(1).default(10),
   read_only: z.boolean().default(false),
+  allow_save_draft: z.boolean().default(false),
   server: ServerConfigSchema.default(
     () =>
       ({
@@ -369,6 +370,7 @@ export const AppConfigFileSchema = z.object({
       ({
         rate_limit: 10,
         read_only: false,
+        allow_save_draft: false,
         server: {
           host: '127.0.0.1',
           port: 8080,

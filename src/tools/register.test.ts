@@ -9,7 +9,7 @@ vi.mock('./attachments.tool.js', () => ({ default: vi.fn() }));
 vi.mock('./bulk.tool.js', () => ({ default: vi.fn() }));
 vi.mock('./calendar.tool.js', () => ({ default: vi.fn() }));
 vi.mock('./contacts.tool.js', () => ({ default: vi.fn() }));
-vi.mock('./drafts.tool.js', () => ({ default: vi.fn() }));
+vi.mock('./drafts.tool.js', () => ({ default: vi.fn(), registerSaveDraftTool: vi.fn() }));
 vi.mock('./emails.tool.js', () => ({ default: vi.fn() }));
 vi.mock('./folders.tool.js', () => ({ default: vi.fn() }));
 vi.mock('./health.tool.js', () => ({ default: vi.fn() }));
@@ -29,7 +29,7 @@ vi.mock('./watcher.tool.js', () => ({ default: vi.fn() }));
 
 import registerAccountsTools from './accounts.tool.js';
 import registerBulkTools from './bulk.tool.js';
-import registerDraftTools from './drafts.tool.js';
+import registerDraftTools, { registerSaveDraftTool } from './drafts.tool.js';
 import registerEmailsTools from './emails.tool.js';
 import registerFolderTools from './folders.tool.js';
 import registerLabelTools from './label.tool.js';
@@ -48,6 +48,7 @@ function createConfig(readOnly: boolean): AppConfig {
       scheduler: { sentRetentionDays: 90 },
       rateLimit: 10,
       readOnly,
+      allowSaveDraft: false,
       server: { host: '127.0.0.1', port: 8080, path: '/mcp', token: '', allowedHosts: [] },
       verification: {
         enabled: true,
@@ -133,6 +134,25 @@ describe('registerAllTools', () => {
     expect(registerSchedulerTools).toHaveBeenCalled();
   });
 
+  it('allows only saving drafts when explicitly enabled in read-only mode', () => {
+    const services = createServices(true);
+    services.config.settings.allowSaveDraft = true;
+    registerAllTools({} as never, services);
+    expect(registerSaveDraftTool).toHaveBeenCalledOnce();
+    for (const register of [
+      registerDraftTools,
+      registerSendTools,
+      registerManageTools,
+      registerLabelTools,
+      registerBulkTools,
+      registerFolderTools,
+      registerTemplateWriteTools,
+      registerSchedulerTools,
+    ]) {
+      expect(register).not.toHaveBeenCalled();
+    }
+  });
+
   it('skips write tools when readOnly is true', () => {
     registerAllTools({} as never, createServices(true));
     // Read tools should still be registered
@@ -146,6 +166,7 @@ describe('registerAllTools', () => {
     expect(registerLabelTools).not.toHaveBeenCalled();
     expect(registerBulkTools).not.toHaveBeenCalled();
     expect(registerDraftTools).not.toHaveBeenCalled();
+    expect(registerSaveDraftTool).not.toHaveBeenCalled();
     expect(registerFolderTools).not.toHaveBeenCalled();
     expect(registerTemplateWriteTools).not.toHaveBeenCalled();
     expect(registerSchedulerTools).not.toHaveBeenCalled();
