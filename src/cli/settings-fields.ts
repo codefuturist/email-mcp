@@ -110,6 +110,12 @@ export const SETTINGS_SECTIONS: SectionDescriptor[] = [
         kind: 'boolean',
         schema: generalShape.read_only,
       },
+      {
+        key: 'allow_save_draft',
+        label: 'Allow saving drafts in read-only mode (does not enable sending)',
+        kind: 'boolean',
+        schema: generalShape.allow_save_draft,
+      },
     ],
   },
   {

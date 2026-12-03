@@ -17,11 +17,7 @@ function sentCopyNote(sentCopy: SentCopyResult | undefined): string {
   return '';
 }
 
-export default function registerDraftTools(
-  server: McpServer,
-  imapService: ImapService,
-  smtpService: SmtpService,
-): void {
+export function registerSaveDraftTool(server: McpServer, imapService: ImapService): void {
   // ---------------------------------------------------------------------------
   // save_draft
   // ---------------------------------------------------------------------------
@@ -30,7 +26,7 @@ export default function registerDraftTools(
     {
       title: 'Save draft',
       description:
-        'Save an email draft to the Drafts folder. Compose over time, then use send_draft to send it. Use list_emails with the Drafts mailbox to see saved drafts.',
+        'Save an email draft to the Drafts folder without sending it. Review and send it in your mail client. Use list_emails with the Drafts mailbox to see saved drafts.',
       inputSchema: z.object({
         account: z.string().describe('Account name from list_accounts'),
         to: z
@@ -90,7 +86,14 @@ export default function registerDraftTools(
       }
     },
   );
+}
 
+export default function registerDraftTools(
+  server: McpServer,
+  imapService: ImapService,
+  smtpService: SmtpService,
+): void {
+  registerSaveDraftTool(server, imapService);
   // ---------------------------------------------------------------------------
   // send_draft
   // ---------------------------------------------------------------------------

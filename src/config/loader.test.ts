@@ -144,6 +144,7 @@ verify_ssl = false
 [settings]
 rate_limit = 5
 read_only = true
+allow_save_draft = true
 `;
       const configPath = path.join(tmpDir, 'config.toml');
       await fs.writeFile(configPath, toml, 'utf-8');
@@ -153,6 +154,7 @@ read_only = true
       expect(config.accounts[0]!.imap.verifySsl).toBe(false);
       expect(config.accounts[0]!.smtp.verifySsl).toBe(false);
       expect(config.settings.rateLimit).toBe(5);
+      expect(config.settings.allowSaveDraft).toBe(true);
       expect(config.settings.readOnly).toBe(true);
     });
 
@@ -173,6 +175,7 @@ read_only = true
       // Settings defaults
       expect(config.settings.rateLimit).toBe(10);
       expect(config.settings.readOnly).toBe(false);
+      expect(config.settings.allowSaveDraft).toBe(false);
       expect(config.settings.watcher.enabled).toBe(false);
       expect(config.settings.watcher.folders).toEqual(['INBOX']);
       expect(config.settings.hooks.onNewEmail).toBe('notify');

@@ -221,6 +221,7 @@ export interface AppConfig {
   settings: {
     rateLimit: number;
     readOnly: boolean;
+    allowSaveDraft: boolean;
     server: ServerConfig;
     verification: VerificationConfig;
     send: SendConfig;

@@ -18,7 +18,7 @@ import registerAttachmentTools from './attachments.tool.js';
 import registerBulkTools from './bulk.tool.js';
 import registerCalendarTools from './calendar.tool.js';
 import registerContactsTools from './contacts.tool.js';
-import registerDraftTools from './drafts.tool.js';
+import registerDraftTools, { registerSaveDraftTool } from './drafts.tool.js';
 import registerEmailsTools from './emails.tool.js';
 import registerFolderTools from './folders.tool.js';
 import registerHealthTools from './health.tool.js';
@@ -84,6 +84,11 @@ export default function registerAllTools(server: McpServer, services: AppService
     clipboardService,
     verificationCatcher,
   );
+
+  // Explicit opt-in: saving a draft is the only added mailbox-write tool.
+  if (readOnly && config.settings.allowSaveDraft) {
+    registerSaveDraftTool(server, imapService);
+  }
 
   // Write tools — skipped in read-only mode
   if (!readOnly) {

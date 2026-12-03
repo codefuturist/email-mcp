@@ -51,6 +51,7 @@ function loadFromEnv(): RawAppConfig | null {
     settings: {
       rate_limit: parseInt(process.env.MCP_EMAIL_RATE_LIMIT ?? '10', 10),
       read_only: process.env.MCP_EMAIL_READ_ONLY === 'true',
+      allow_save_draft: process.env.MCP_EMAIL_ALLOW_SAVE_DRAFT === 'true',
       server: {
         host: process.env.EMAIL_MCP_HTTP_HOST ?? '127.0.0.1',
         port: parseInt(process.env.EMAIL_MCP_HTTP_PORT ?? '8080', 10),
@@ -332,6 +333,7 @@ function normalizeConfig(raw: RawAppConfig): AppConfig {
     settings: {
       rateLimit: raw.settings.rate_limit,
       readOnly: raw.settings.read_only,
+      allowSaveDraft: raw.settings.allow_save_draft,
       server: {
         host: raw.settings.server.host,
         port: raw.settings.server.port,
@@ -568,6 +570,7 @@ export function generateTemplate(): string {
 [settings]
 rate_limit = 10  # max emails per minute per account
 read_only = false  # set to true to disable the mailbox-write tools
+allow_save_draft = false  # opt in to saving drafts even in read-only mode; never enables sending
 
 # Outbound. save_to_sent APPENDs a copy of each sent message to the IMAP Sent
 # folder. Off by default: Gmail and Outlook file sent mail themselves, so
