@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describeAttachments, prepareAttachments } from './attachments.js';
+import { decodeBase64Content, describeAttachments, prepareAttachments } from './attachments.js';
 
 // download_attachment's own description tells the model to get partIds from
 // get_email, and partId is the ONLY selector that works for inline cid images:
@@ -125,5 +125,131 @@ describe('prepareAttachments', () => {
 
   it('rejects a directory path', async () => {
     await expect(prepareAttachments([dir], 25)).rejects.toThrow(/not a file/i);
+  });
+});
+
+describe('inline base64 attachments', () => {
+  it('decodes the content and reports the decoded byte size', async () => {
+    const content = Buffer.from('hello attachment world');
+    const result = await prepareAttachments(
+      [{ filename: 'note.txt', contentBase64: content.toString('base64') }],
+      25,
+    );
+
+    expect(result.attachments).toEqual([{ filename: 'note.txt', content, size: content.length }]);
+    expect(result.totalBytes).toBe(content.length);
+    // The wire size follows the same base64 math as a path attachment.
+    expect(result.totalEncodedBytes).toBe(Math.ceil(content.length / 3) * 4);
+  });
+
+  it('keeps cid and contentType for inline entries', async () => {
+    const content = Buffer.from('png');
+    const result = await prepareAttachments(
+      [
+        {
+          filename: 'logo.png',
+          contentBase64: content.toString('base64'),
+          cid: 'logo@x',
+          contentType: 'image/png',
+        },
+      ],
+      25,
+    );
+
+    expect(result.attachments).toEqual([
+      { filename: 'logo.png', content, size: 3, cid: 'logo@x', contentType: 'image/png' },
+    ]);
+  });
+
+  it('mixes path and inline attachments and sums both against the cap', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'att-b64-'));
+    try {
+      const p = join(tmp, 'on-disk.bin');
+      writeFileSync(p, Buffer.alloc(1_000));
+      const inline = Buffer.alloc(500);
+
+      const result = await prepareAttachments(
+        [p, { filename: 'inline.bin', contentBase64: inline.toString('base64') }],
+        25,
+      );
+
+      expect(result.attachments).toEqual([
+        { filename: 'on-disk.bin', path: p, size: 1_000 },
+        { filename: 'inline.bin', content: inline, size: 500 },
+      ]);
+      expect(result.totalBytes).toBe(1_500);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('counts inline bytes toward the same base64-encoded cap', async () => {
+    // 900_000 raw bytes -> ~1_200_000 encoded > 1 MB cap, while raw alone would pass.
+    const contentBase64 = Buffer.alloc(900_000).toString('base64');
+
+    await expect(prepareAttachments([{ filename: 'big.bin', contentBase64 }], 1)).rejects.toThrow(
+      /big\.bin.*879\.?\d*\s*KB/s,
+    );
+
+    const ok = await prepareAttachments([{ filename: 'big.bin', contentBase64 }], 25);
+    expect(ok.totalBytes).toBe(900_000);
+  });
+
+  it('rejects an empty base64 payload', async () => {
+    await expect(
+      prepareAttachments([{ filename: 'empty.bin', contentBase64: '' }], 25),
+    ).rejects.toThrow(/empty base64/i);
+  });
+
+  it('rejects characters outside the base64 alphabet, naming the file', async () => {
+    await expect(
+      prepareAttachments(
+        [{ filename: 'bad.bin', contentBase64: `${Buffer.from('ok').toString('base64')}!!` }],
+        25,
+      ),
+    ).rejects.toThrow(/bad\.bin[\s\S]*outside the base64 alphabet/);
+  });
+
+  it('rejects truncated base64 whose length is not a multiple of 4', async () => {
+    await expect(
+      prepareAttachments(
+        [
+          {
+            filename: 'cut.bin',
+            contentBase64: Buffer.from('abcd').toString('base64').slice(0, -2),
+          },
+        ],
+        25,
+      ),
+    ).rejects.toThrow(/cut\.bin[\s\S]*not a multiple of 4/);
+  });
+
+  it('rejects non-canonical base64 with stray bits after padding', async () => {
+    // 'qq==' decodes, but re-encodes to 'qq==' only when the trailing bits are
+    // zero; flip them and the round-trip check must catch it.
+    await expect(
+      prepareAttachments([{ filename: 'lazy.bin', contentBase64: 'qg==' }], 25),
+    ).resolves.toBeTruthy();
+    await expect(
+      prepareAttachments([{ filename: 'stray.bin', contentBase64: 'qr==' }], 25),
+    ).rejects.toThrow(/stray\.bin[\s\S]*not canonical base64/);
+  });
+
+  it('ignores whitespace so wrapped base64 still decodes', async () => {
+    const content = Buffer.from('wrapped content');
+    const wrapped = content
+      .toString('base64')
+      .replace(/(.{4})/g, '$1\n')
+      .trim();
+
+    const result = await prepareAttachments([{ filename: 'w.txt', contentBase64: wrapped }], 25);
+    expect(result.attachments[0]).toEqual({ filename: 'w.txt', content, size: content.length });
+  });
+});
+
+describe('decodeBase64Content', () => {
+  it('passes valid padded base64 through unchanged', () => {
+    const value = Buffer.from('exact').toString('base64');
+    expect(decodeBase64Content(value, 'a.txt').toString()).toBe('exact');
   });
 });
