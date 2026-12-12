@@ -18,6 +18,7 @@ Built on the MCP TypeScript SDK v2 (spec revision 2026-07-28), it serves over **
 |---------|:---------:|:-----------------:|
 | Multi-account | ✅ | ❌ |
 | Send / reply / forward | ✅ | ✅ |
+| Inline base64 attachment send | ✅ no local file needed | ❌ |
 | Drafts & templates | ✅ | ❌ |
 | Labels & bulk ops | ✅ provider-aware | ❌ |
 | Schedule future emails | ✅ | ❌ |
@@ -621,7 +622,10 @@ email-mcp read 42 --json | jq .attachments
 
 Attachment sizes on send/reply are checked against the configured limit before
 anything leaves your machine (see [Storing account secrets](#storing-account-secrets)
-for keeping credentials out of plaintext).
+for keeping credentials out of plaintext). Attachments can also be passed
+inline as `{filename, contentBase64, cid?, contentType?}` — the bytes travel
+inside the tool call, so the send does not depend on the filesystem at all;
+inline attachments count toward the same size cap.
 
 ### Configuration
 
@@ -1150,7 +1154,10 @@ Other formats behave as follows:
   `contentId`, and `inline`, and downloadable via `download_attachment`'s
   `partId`. To embed one when sending, pass
   `{path, cid, contentType}` in `attachments` and reference it as
-  `<img src="cid:…">`.
+  `<img src="cid:…">`. When the file may not exist on this machine by send
+  time (cached or remote storage), pass it inline instead:
+  `{filename, contentBase64, cid?, contentType?}` with the file's content
+  base64-encoded — no filesystem access is needed.
 - **Bounces** (`multipart/report`) — the machine-readable
   `message/delivery-status` part is surfaced separately from the body.
 - **Calendar invites** — handled by `extract_calendar` / `add_to_calendar`,
