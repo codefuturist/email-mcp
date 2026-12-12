@@ -8,7 +8,7 @@
 import { stripHtml } from './html.js';
 import { stripReplyChain } from './reply-chain.js';
 
-export type BodyFormat = 'full' | 'text' | 'stripped';
+export type BodyFormat = 'full' | 'text' | 'stripped' | 'html';
 
 /** RFC 3676 §4.3: a signature separator, hard despite its trailing space. */
 const SIGNATURE_SEPARATOR = '-- ';
@@ -77,6 +77,8 @@ export const DEFAULT_MULTI_BODY_MAX = 5_000;
  * - full:     raw bodyText ?? bodyHtml (preserves the original part)
  * - text:     prefers bodyText; converts bodyHtml to readable text if needed
  * - stripped: like text, but also removes quoted reply chains and signatures
+ * - html:     the raw text/html part verbatim (no conversion); throws when the
+ *             message carries no HTML part so the caller can fall back to text
  *
  * `maxLength` of 0 (or undefined) means unlimited; otherwise the body is cut
  * and a hint names how many characters remain.
@@ -89,7 +91,15 @@ export function applyBodyFormat(
 ): string {
   let body: string;
 
-  if (format === 'full') {
+  if (format === 'html') {
+    if (bodyHtml === undefined) {
+      throw new Error(
+        'This email has no HTML part — the body is plain text only. ' +
+          'Use format=text (or format=stripped) to read it, or format=full for the raw part.',
+      );
+    }
+    body = bodyHtml;
+  } else if (format === 'full') {
     body = bodyText ?? bodyHtml ?? '(no content)';
   } else {
     const base = bodyText ?? (bodyHtml ? stripHtml(bodyHtml) : undefined) ?? '(no content)';

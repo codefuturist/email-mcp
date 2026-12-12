@@ -71,6 +71,27 @@ describe('applyBodyFormat', () => {
     expect(out).toContain('maxLength');
   });
 
+  it('format=html returns the text/html part verbatim, not the text part', () => {
+    expect(applyBodyFormat('plain', '<p>html</p>', 'html')).toBe('<p>html</p>');
+    expect(applyBodyFormat(undefined, '<a href="https://x.com/a">link</a>', 'html')).toBe(
+      '<a href="https://x.com/a">link</a>',
+    );
+  });
+
+  it('format=html errors with guidance when the mail has no HTML part', () => {
+    expect(() => applyBodyFormat('plain', undefined, 'html')).toThrow(/no HTML part/);
+    expect(() => applyBodyFormat('plain', undefined, 'html')).toThrow(/format=text/);
+    expect(() => applyBodyFormat(undefined, undefined, 'html')).toThrow(/no HTML part/);
+  });
+
+  it('format=html truncation at maxLength matches the other formats', () => {
+    const html = `<p>${'a'.repeat(150)}</p>`;
+    const out = applyBodyFormat(undefined, html, 'html', 50);
+    expect(out.startsWith(html.slice(0, 50))).toBe(true);
+    expect(out).toContain('more characters');
+    expect(applyBodyFormat(undefined, html, 'html', 0)).toBe(html);
+  });
+
   it('treats maxLength 0 as unlimited', () => {
     const long = 'a'.repeat(DEFAULT_SINGLE_BODY_MAX + 500);
     expect(applyBodyFormat(long, undefined, 'text', 0)).toBe(long);

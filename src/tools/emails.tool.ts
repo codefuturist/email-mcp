@@ -175,7 +175,8 @@ export default function registerEmailsTools(
         'Get the full content of a specific email by ID. ' +
         'Does NOT mark the email as seen (uses IMAP BODY.PEEK — non-destructive). ' +
         'format: text (default) = HTML converted to readable text with [markdown](links); ' +
-        'stripped = text minus quoted replies and signatures; full = raw body part (HTML mail returns raw HTML). ' +
+        'stripped = text minus quoted replies and signatures; full = raw body part (HTML mail returns raw HTML); ' +
+        'html = the raw text/html part verbatim (no conversion) — errors with guidance when the mail has no HTML part. ' +
         `Body is capped at ${DEFAULT_SINGLE_BODY_MAX} chars by default — pass maxLength (0 = unlimited) to change. ` +
         'Set markRead=true only when you want to explicitly mark the email as read. ' +
         'A Bulk: line appears for list or machine-generated mail (📰 newsletter / 🤖 automated), ' +
@@ -185,10 +186,10 @@ export default function registerEmailsTools(
         emailId: z.string().describe('Email ID from list_emails or search_emails'),
         mailbox: z.string().default('INBOX').describe('Mailbox path (default: INBOX)'),
         format: z
-          .enum(['full', 'text', 'stripped'])
+          .enum(['full', 'text', 'stripped', 'html'])
           .default('text')
           .describe(
-            'Body format: text=readable text with markdown links (default), stripped=text without quoted replies or signatures, full=raw body part',
+            'Body format: text=readable text with markdown links (default), stripped=text without quoted replies or signatures, full=raw body part, html=the raw text/html part verbatim (no conversion; errors if the mail has none)',
           ),
         maxLength: z.coerce
           .number()
