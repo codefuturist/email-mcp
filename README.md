@@ -1128,6 +1128,7 @@ markup.
 | `text` *(default)* | HTML converted to readable text: links become `[label](url)`, tables keep cell boundaries, lists are numbered or bulleted, quotes are `> `-prefixed, images become `[image: alt]` |
 | `stripped` | As `text`, minus quoted reply chains and signatures |
 | `full` | The raw body part, HTML included |
+| `html` *(get_email only)* | The raw `text/html` part verbatim — no conversion, no markdownification (for printing or archiving the original rendering). Errors with guidance when the mail has no HTML part |
 
 Bodies are capped by default — 10 000 characters for `get_email`, 5 000 per
 message for `get_emails` and `get_thread` — and a hint reports how much was
