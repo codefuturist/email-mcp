@@ -14,8 +14,11 @@ import { basename } from 'node:path';
 
 import type { AttachmentMeta } from '../types/index.js';
 
-/** An attachment request: a bare path, or a path with inline/cid metadata. */
-export interface AttachmentInput {
+/**
+ * An attachment request: a bare path, or a path with inline/cid metadata.
+ * The object form embeds images in HTML mail via <img src="cid:...">.
+ */
+export interface PathAttachmentInput {
   path: string;
   /** Override the filename shown to the recipient (default: basename). */
   filename?: string;
@@ -25,9 +28,27 @@ export interface AttachmentInput {
   contentType?: string;
 }
 
+/**
+ * Inline form: the bytes travel in the tool call as base64, so the send never
+ * touches the filesystem; the bytes are decoded here and handed to the transport.
+ */
+export interface Base64AttachmentInput {
+  filename: string;
+  /** The file's content, base64-encoded (standard alphabet, padded). */
+  contentBase64: string;
+  cid?: string;
+  contentType?: string;
+}
+
+export type AttachmentInput = PathAttachmentInput | Base64AttachmentInput;
+
 export interface PreparedAttachment {
   filename: string;
-  path: string;
+  /** File on disk — set for path inputs; the transport reads it at send time. */
+  path?: string;
+  /** Decoded bytes — set for inline base64 inputs; handed to the transport as-is. */
+  content?: Buffer;
+  /** Raw byte count (decoded for inline inputs) before base64 wire encoding. */
   size: number;
   cid?: string;
   contentType?: string;
@@ -68,6 +89,37 @@ export function describeAttachments(attachments: AttachmentMeta[]): string {
     .join(', ');
 }
 
+/**
+ * Decode an inline attachment's base64 strictly: Buffer.from(value, 'base64')
+ * silently drops invalid characters, so check alphabet, length, and round-trip.
+ */
+export function decodeBase64Content(value: string, filename: string): Buffer {
+  const compact = value.replace(/\s+/g, '');
+  if (compact.length === 0) {
+    throw new Error(`Attachment "${filename}" has empty base64 content.`);
+  }
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(compact)) {
+    throw new Error(
+      `Attachment "${filename}" contains characters outside the base64 alphabet — ` +
+        `expected A-Z, a-z, 0-9, +, / and = padding (whitespace is ignored).`,
+    );
+  }
+  if (compact.length % 4 !== 0) {
+    throw new Error(
+      `Attachment "${filename}" has truncated base64 — its length (${compact.length} characters) ` +
+        `is not a multiple of 4, so the content is incomplete.`,
+    );
+  }
+  const decoded = Buffer.from(compact, 'base64');
+  if (decoded.toString('base64') !== compact) {
+    throw new Error(
+      `Attachment "${filename}" is not canonical base64 — the re-encoded bytes do not match ` +
+        `the input, which means stray bits are set after the padding.`,
+    );
+  }
+  return decoded;
+}
+
 export async function prepareAttachments(
   paths: (string | AttachmentInput)[],
   maxTotalMb: number,
@@ -76,6 +128,17 @@ export async function prepareAttachments(
 
   for (const entry of paths) {
     const spec = typeof entry === 'string' ? { path: entry } : entry;
+    if ('contentBase64' in spec) {
+      const content = decodeBase64Content(spec.contentBase64, spec.filename);
+      attachments.push({
+        filename: spec.filename,
+        content,
+        size: content.length,
+        ...(spec.cid ? { cid: spec.cid } : {}),
+        ...(spec.contentType ? { contentType: spec.contentType } : {}),
+      });
+      continue;
+    }
     let info: Awaited<ReturnType<typeof stat>>;
     try {
       info = await stat(spec.path);

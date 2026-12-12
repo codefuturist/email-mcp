@@ -24,17 +24,22 @@ const FORWARD_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
  * into multipart/related beside the HTML part, so it must ship as inline —
  * as a classic attachment it would show up as a stray file instead of
  * rendering where the <img src="cid:..."> points.
+ *
+ * Inline base64 attachments carry their decoded bytes in `content` instead of
+ * `path`: nodemailer base64-encodes the buffer exactly as it would the file.
  */
-function toTransportAttachment({ filename, path, cid, contentType }: PreparedAttachment): {
+function toTransportAttachment({ filename, path, content, cid, contentType }: PreparedAttachment): {
   filename: string;
-  path: string;
+  path?: string;
+  content?: Buffer;
   cid?: string;
   contentDisposition?: 'inline';
   contentType?: string;
 } {
+  const source = content !== undefined ? { content } : { path: path as string }; // a prepared attachment always has one of the two
   return {
     filename,
-    path,
+    ...source,
     ...(cid ? { cid, contentDisposition: 'inline' as const } : {}),
     ...(contentType ? { contentType } : {}),
   };
