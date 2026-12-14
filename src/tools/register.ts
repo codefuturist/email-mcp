@@ -27,7 +27,7 @@ import registerLocateTools from './locate.tool.js';
 import registerMailboxesTools from './mailboxes.tool.js';
 import registerManageTools from './manage.tool.js';
 import registerSchedulerTools from './scheduler.tool.js';
-import registerSendTools from './send.tool.js';
+import registerSendTools, { type SendLimit } from './send.tool.js';
 import { registerTemplateReadTools, registerTemplateWriteTools } from './templates.tool.js';
 import registerThreadTools from './thread.tool.js';
 import registerVerificationTools from './verification.tool.js';
@@ -88,17 +88,18 @@ export default function registerAllTools(server: McpServer, services: AppService
   // Write tools — skipped in read-only mode
   if (!readOnly) {
     const globalMb = config.settings.send.maxAttachmentMb;
-    registerSendTools(server, smtpService, {
+    const sendLimit: SendLimit = {
       globalMb,
       forAccount: (name) => {
         const account = config.accounts.find((a) => a.name === name);
         return account ? resolveSendLimitMb(account, globalMb) : globalMb;
       },
-    });
+    };
+    registerSendTools(server, smtpService, sendLimit);
     registerManageTools(server, imapService);
     registerLabelTools(server, imapService);
     registerBulkTools(server, imapService);
-    registerDraftTools(server, imapService, smtpService);
+    registerDraftTools(server, imapService, smtpService, sendLimit);
     registerFolderTools(server, imapService);
     registerTemplateWriteTools(server, templateService, imapService, smtpService);
     registerSchedulerTools(server, schedulerService);
