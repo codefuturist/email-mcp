@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import fs from 'node:fs/promises';
+import fs, { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -1122,6 +1122,32 @@ describe('ImapService', () => {
       const [, raw] = client.append.mock.calls[0]!;
       return (raw as Buffer).toString('utf-8');
     }
+
+    it('attaches files and keeps the threading and Bcc headers', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'draft-attachment-'));
+      try {
+        const path = join(dir, 'report.txt');
+        await writeFile(path, 'file content');
+        const message = await savedMessage({
+          to: ['a@b.c'],
+          bcc: ['hidden@b.c'],
+          subject: 'Hi',
+          body: 'Grüße',
+          inReplyTo: '<orig@x>',
+          references: ['<root@x>', '<orig@x>'],
+          attachments: [{ filename: 'report.txt', path, size: 12 }],
+        });
+
+        expect(message).toContain('Content-Type: multipart/mixed');
+        expect(message).toContain('Content-Disposition: attachment; filename=report.txt');
+        expect(message).toContain(Buffer.from('file content').toString('base64'));
+        expect(message).toContain('Bcc: hidden@b.c');
+        expect(message).toContain('In-Reply-To: <orig@x>');
+        expect(message).toMatch(/References: <root@x>\s+<orig@x>/);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
 
     // A header may only carry 7-bit ASCII; a subject with umlauts has to go
     // out as an RFC 2047 encoded word or the message is malformed.

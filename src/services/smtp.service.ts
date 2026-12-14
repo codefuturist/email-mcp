@@ -13,32 +13,11 @@ import { sanitizeTemplateVariable } from '../safety/validation.js';
 import type { SendResult, SentCopyResult } from '../types/index.js';
 import { stripHtml } from '../utils/html.js';
 import { quoteOriginalAsHtml, quoteOriginalAsText } from '../utils/quote.js';
-import type { PreparedAttachment } from './attachments.js';
+import { type PreparedAttachment, toTransportAttachment } from './attachments.js';
 import type ImapService from './imap.service.js';
 
-/** Per-file ceiling when re-fetching originals for a forward. */
-const FORWARD_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
-
-/**
- * Narrow a prepared attachment to what nodemailer needs. A cid moves the file
- * into multipart/related beside the HTML part, so it must ship as inline —
- * as a classic attachment it would show up as a stray file instead of
- * rendering where the <img src="cid:..."> points.
- */
-function toTransportAttachment({ filename, path, cid, contentType }: PreparedAttachment): {
-  filename: string;
-  path: string;
-  cid?: string;
-  contentDisposition?: 'inline';
-  contentType?: string;
-} {
-  return {
-    filename,
-    path,
-    ...(cid ? { cid, contentDisposition: 'inline' as const } : {}),
-    ...(contentType ? { contentType } : {}),
-  };
-}
+/** Per-file ceiling when re-fetching attachments for a forward or a draft. */
+const REFETCH_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 
 export default class SmtpService {
   private readonly saveToSent: boolean;
@@ -295,7 +274,7 @@ export default class SmtpService {
           options.emailId,
           options.mailbox ?? 'INBOX',
           meta.partId !== undefined ? { partId: meta.partId } : meta.filename,
-          FORWARD_ATTACHMENT_MAX_BYTES,
+          REFETCH_ATTACHMENT_MAX_BYTES,
         );
         const keepsEmbedding = embedded(meta.contentId);
         attachments.push({
@@ -408,6 +387,34 @@ export default class SmtpService {
     const to = draft.to.map((a) => a.address).join(', ');
     const cc = draft.cc?.map((a) => a.address).join(', ');
 
+    // The message is rebuilt from its parsed parts, so the draft's files have to
+    // be fetched explicitly. A failed download aborts the send: the draft is
+    // deleted afterwards, and the files would be gone with it.
+    const attachments: {
+      filename: string;
+      content: Buffer;
+      contentType: string;
+      cid?: string;
+      contentDisposition?: 'inline';
+    }[] = [];
+    for (const meta of draft.attachments ?? []) {
+      const dl = await this.imapService.downloadAttachment(
+        accountName,
+        String(draftId),
+        draftsPath,
+        meta.partId !== undefined ? { partId: meta.partId } : meta.filename,
+        REFETCH_ATTACHMENT_MAX_BYTES,
+      );
+      const { contentId } = meta;
+      const embedded = contentId && draft.bodyHtml?.includes(`cid:${contentId}`);
+      attachments.push({
+        filename: dl.filename,
+        content: Buffer.from(dl.contentBase64, 'base64'),
+        contentType: dl.mimeType,
+        ...(embedded ? { cid: contentId, contentDisposition: 'inline' as const } : {}),
+      });
+    }
+
     const mail = {
       from: account.fullName ? `"${account.fullName}" <${account.email}>` : account.email,
       to,
@@ -418,6 +425,7 @@ export default class SmtpService {
       ...(draft.bodyHtml
         ? { html: draft.bodyHtml, text: draft.bodyText ?? stripHtml(draft.bodyHtml) }
         : { text: draft.bodyText ?? '' }),
+      ...(attachments.length ? { attachments } : {}),
     };
 
     const result = await transport.sendMail(mail);

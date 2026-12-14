@@ -169,6 +169,58 @@ describe('SmtpService', () => {
       expect(call.html).toBe('<p>drafted <b>text</b></p>');
       expect(call.text).toBe('drafted text');
     });
+
+    function draftWithFile(downloadAttachment: ReturnType<typeof vi.fn>) {
+      return {
+        fetchDraft: vi.fn().mockResolvedValue({
+          email: {
+            to: [{ address: 'a@b.c' }],
+            subject: 'Draft',
+            bodyText: 'see attachment',
+            references: [],
+            attachments: [{ filename: 'a.pdf', mimeType: 'application/pdf', size: 8, partId: '2' }],
+          },
+          mailbox: 'Drafts',
+        }),
+        downloadAttachment,
+        deleteDraft: vi.fn().mockResolvedValue(undefined),
+      };
+    }
+
+    it('sends the files attached to the draft', async () => {
+      const imap = draftWithFile(
+        vi.fn().mockResolvedValue({
+          filename: 'a.pdf',
+          mimeType: 'application/pdf',
+          size: 5,
+          contentBase64: Buffer.from('%PDF-').toString('base64'),
+        }),
+      );
+      service = new SmtpService(connections, rateLimiter, imap as unknown as ImapService);
+
+      await service.sendDraft('test', 7);
+
+      expect(imap.downloadAttachment).toHaveBeenCalledWith(
+        'test',
+        '7',
+        'Drafts',
+        { partId: '2' },
+        expect.any(Number),
+      );
+      expect(transport.sendMail.mock.calls[0]![0].attachments).toEqual([
+        { filename: 'a.pdf', content: Buffer.from('%PDF-'), contentType: 'application/pdf' },
+      ]);
+    });
+
+    it('neither sends nor deletes the draft when a file cannot be fetched', async () => {
+      const imap = draftWithFile(vi.fn().mockRejectedValue(new Error('gone')));
+      service = new SmtpService(connections, rateLimiter, imap as unknown as ImapService);
+
+      await expect(service.sendDraft('test', 7)).rejects.toThrow('gone');
+
+      expect(transport.sendMail).not.toHaveBeenCalled();
+      expect(imap.deleteDraft).not.toHaveBeenCalled();
+    });
   });
 });
 

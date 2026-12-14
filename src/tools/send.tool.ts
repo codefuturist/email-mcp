@@ -43,7 +43,9 @@ export const attachmentInputSchema = z.union([
 ]);
 
 /** One result line per attachment, so the caller sees exactly what went out. */
-function attachmentReport(prepared: Awaited<ReturnType<typeof prepareAttachments>> | null): string {
+export function attachmentReport(
+  prepared: Awaited<ReturnType<typeof prepareAttachments>> | null,
+): string {
   if (!prepared || prepared.attachments.length === 0) return '';
   const lines = prepared.attachments.map((a) => `  - ${a.filename} (${formatSize(a.size)})`);
   return `\n📎 Attachments (${prepared.attachments.length}, ${formatSize(prepared.totalBytes)} raw ≈ ${formatSize(prepared.totalEncodedBytes)} encoded):\n${lines.join('\n')}`;

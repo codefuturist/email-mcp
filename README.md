@@ -1286,8 +1286,8 @@ residue is omitted: **no preview beats a misleading one**.
 | `send_email` | Send a new email (plain text or HTML, CC/BCC) |
 | `reply_email` | Reply with proper threading (In-Reply-To, References) |
 | `forward_email` | Forward with original content quoted |
-| `save_draft` | Save an email draft to the Drafts folder |
-| `send_draft` | Send an existing draft and remove from Drafts |
+| `save_draft` | Save an email draft to the Drafts folder, optionally with file attachments |
+| `send_draft` | Send an existing draft (attachments included) and remove from Drafts |
 | `apply_template` | Apply a template with variable substitution |
 | `schedule_email` | Schedule an email for future delivery |
 | `list_scheduled` | List scheduled emails by status |

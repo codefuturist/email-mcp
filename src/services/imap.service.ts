@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ImapFlow } from 'imapflow';
 import libmime from 'libmime';
+import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { IConnectionManager } from '../connections/types.js';
 import {
   assertAllowedExtension,
@@ -44,6 +45,7 @@ import { buildPreview, findPreviewPart, PREVIEW_PART_BYTES } from '../utils/body
 import { BULK_HEADER_FIELDS, classifyBulk } from '../utils/bulk-headers.js';
 import { stripHtml } from '../utils/html.js';
 import { imapCommand } from '../utils/imap-error.js';
+import { type PreparedAttachment, toTransportAttachment } from './attachments.js';
 import type { ReconnectEvent } from './event-bus.js';
 import eventBus from './event-bus.js';
 import type { LabelStrategy } from './label-strategy.js';
@@ -70,6 +72,40 @@ function parseAddress(addr: { name?: string; address?: string } | undefined): Em
     name: addr?.name ?? undefined,
     address: addr?.address ?? 'unknown',
   };
+}
+
+/** Build a draft that carries files; nodemailer handles the multipart nesting. */
+async function composeDraftWithAttachments(
+  account: { fullName?: string; email: string },
+  options: {
+    to: string[];
+    subject: string;
+    body: string;
+    cc?: string[];
+    bcc?: string[];
+    html?: boolean;
+    inReplyTo?: string;
+    references?: string[];
+  },
+  attachments: PreparedAttachment[],
+): Promise<Buffer> {
+  const node = new MailComposer({
+    from: account.fullName ? { name: account.fullName, address: account.email } : account.email,
+    to: options.to,
+    cc: options.cc,
+    bcc: options.bcc,
+    subject: options.subject,
+    inReplyTo: options.inReplyTo,
+    references: options.references,
+    ...(options.html
+      ? { html: options.body, text: stripHtml(options.body) }
+      : { text: options.body }),
+    attachments: attachments.map(toTransportAttachment),
+  }).compile();
+  // Stripped by default because it must not go out on the wire; a draft has to
+  // remember it.
+  node.keepBcc = true;
+  return node.build();
 }
 
 /** Exported so the cached read path produces addresses identically. */
@@ -1514,6 +1550,7 @@ export default class ImapService {
       html?: boolean;
       inReplyTo?: string;
       references?: string[];
+      attachments?: PreparedAttachment[];
     },
   ): Promise<{ id: number; mailbox: string }> {
     // Validate before touching the network: every one of these is spliced
@@ -1579,10 +1616,12 @@ export default class ImapService {
       body = base64Body(options.body);
     }
 
-    const rawMessage = `${headers.join('\r\n')}\r\n\r\n${body}`;
+    const rawMessage = options.attachments?.length
+      ? await composeDraftWithAttachments(account, options, options.attachments)
+      : Buffer.from(`${headers.join('\r\n')}\r\n\r\n${body}`);
 
     const appendResult = await imapCommand(`Saving draft to "${draftsPath}"`, () =>
-      client.append(draftsPath, Buffer.from(rawMessage), ['\\Draft', '\\Seen']),
+      client.append(draftsPath, rawMessage, ['\\Draft', '\\Seen']),
     );
 
     return {

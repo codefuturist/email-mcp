@@ -5,10 +5,12 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import audit from '../safety/audit.js';
+import { prepareAttachments } from '../services/attachments.js';
 
 import type ImapService from '../services/imap.service.js';
 import type SmtpService from '../services/smtp.service.js';
 import type { SentCopyResult } from '../types/index.js';
+import { attachmentInputSchema, attachmentReport, type SendLimit } from './send.tool.js';
 
 /** See send.tool.ts's identical helper — kept local to avoid a cross-tool-file import. */
 function sentCopyNote(sentCopy: SentCopyResult | undefined): string {
@@ -21,6 +23,7 @@ export default function registerDraftTools(
   server: McpServer,
   imapService: ImapService,
   smtpService: SmtpService,
+  sendLimit: SendLimit,
 ): void {
   // ---------------------------------------------------------------------------
   // save_draft
@@ -49,11 +52,31 @@ export default function registerDraftTools(
           .describe(
             'Full References chain for threading (original references plus its Message-ID)',
           ),
+        attachments: z
+          .array(attachmentInputSchema)
+          .optional()
+          .describe(
+            `Files to attach: plain local paths, or {path, cid, contentType, filename} objects for inline images. The base64-encoded total must stay under the account's effective send limit (global cap ${sendLimit.globalMb} MB).`,
+          ),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
-    async ({ account, to, subject, body, cc, bcc, html, in_reply_to: inReplyTo, references }) => {
+    async ({
+      account,
+      to,
+      subject,
+      body,
+      cc,
+      bcc,
+      html,
+      in_reply_to: inReplyTo,
+      references,
+      attachments,
+    }) => {
       try {
+        const prepared = attachments?.length
+          ? await prepareAttachments(attachments, sendLimit.forAccount(account))
+          : null;
         const result = await imapService.saveDraft(account, {
           to,
           subject,
@@ -63,6 +86,7 @@ export default function registerDraftTools(
           html,
           inReplyTo,
           references,
+          attachments: prepared?.attachments,
         });
 
         await audit.log('save_draft', account, { to, subject }, 'ok');
@@ -71,7 +95,7 @@ export default function registerDraftTools(
           content: [
             {
               type: 'text' as const,
-              text: `📝 Draft saved (ID: ${result.id}, folder: ${result.mailbox}).`,
+              text: `📝 Draft saved (ID: ${result.id}, folder: ${result.mailbox}).${attachmentReport(prepared)}`,
             },
           ],
         };
@@ -99,7 +123,7 @@ export default function registerDraftTools(
     {
       title: 'Send draft',
       description:
-        'Send an existing draft email and remove it from Drafts. The draft is fetched, sent via SMTP, then deleted. Use list_emails with the Drafts mailbox to find draft IDs.',
+        'Send an existing draft email and remove it from Drafts. The draft is fetched, sent via SMTP including its attachments, then deleted. Use list_emails with the Drafts mailbox to find draft IDs.',
       inputSchema: z.object({
         account: z.string().describe('Account name from list_accounts'),
         id: z.coerce

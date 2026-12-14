@@ -55,7 +55,7 @@ function fakeService(): never {
 
 const fakes = (n: number): unknown[] => Array.from({ length: n }, () => fakeService());
 
-// registerSendTools' last argument is interpolated into a description string
+// The last argument of registerSendTools and registerDraftTools is interpolated into a description string
 // (`${sendLimit.globalMb} MB`), which a generic proxy fake can't satisfy —
 // String(proxy) never bottoms out in a primitive. Give it the real shape.
 const sendLimitFake = { globalMb: 25, forAccount: () => 25 };
@@ -87,7 +87,7 @@ const REGISTRATIONS: [register: (...args: never[]) => void, args: unknown[]][] =
   [registerManageTools as never, fakes(1)],
   [registerLabelTools as never, fakes(1)],
   [registerBulkTools as never, fakes(1)],
-  [registerDraftTools as never, fakes(2)],
+  [registerDraftTools as never, [...fakes(2), sendLimitFake]],
   [registerFolderTools as never, fakes(1)],
   [registerTemplateWriteTools as never, fakes(3)],
   [registerSchedulerTools as never, fakes(1)],
