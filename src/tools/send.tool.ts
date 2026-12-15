@@ -67,6 +67,15 @@ export interface SendLimit {
   globalMb: number;
   /** Effective cap for one account (per-account override / provider limit / global). */
   forAccount: (account: string) => number;
+  /** `[settings.send] attachment_dirs`; empty or absent = any readable file. */
+  attachmentDirs?: string[];
+}
+
+/** Tell the caller where attachable files live, so it need not guess. */
+function attachmentDirsNote(dirs: string[] | undefined): string {
+  return dirs?.length
+    ? ` Only files below these directories can be attached: ${dirs.join(', ')}.`
+    : '';
 }
 
 export default function registerSendTools(
@@ -94,7 +103,7 @@ export default function registerSendTools(
           .array(attachmentInputSchema)
           .optional()
           .describe(
-            `Files to attach: plain paths, or {path, cid, contentType, filename} objects for inline images. Sizes are checked before sending; the base64-encoded total must stay under the account's effective limit (global cap ${sendLimit.globalMb} MB; known provider or per-account limits may be stricter).`,
+            `Files to attach: plain paths, or {path, cid, contentType, filename} objects for inline images. Sizes are checked before sending; the base64-encoded total must stay under the account's effective limit (global cap ${sendLimit.globalMb} MB; known provider or per-account limits may be stricter).${attachmentDirsNote(sendLimit.attachmentDirs)}`,
           ),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -104,7 +113,11 @@ export default function registerSendTools(
         validateInputLength(params.subject, 998, 'Subject');
         validateInputLength(params.body, 5_000_000, 'Body');
         const prepared = params.attachments?.length
-          ? await prepareAttachments(params.attachments, sendLimit.forAccount(params.account))
+          ? await prepareAttachments(
+              params.attachments,
+              sendLimit.forAccount(params.account),
+              sendLimit.attachmentDirs,
+            )
           : null;
         const result = await smtpService.sendEmail(params.account, {
           ...params,
@@ -176,7 +189,7 @@ export default function registerSendTools(
           .array(attachmentInputSchema)
           .optional()
           .describe(
-            `Files to attach: plain paths, or {path, cid, contentType, filename} objects for inline images. Sizes are checked before sending; the base64-encoded total must stay under the account's effective limit (global cap ${sendLimit.globalMb} MB; known provider or per-account limits may be stricter).`,
+            `Files to attach: plain paths, or {path, cid, contentType, filename} objects for inline images. Sizes are checked before sending; the base64-encoded total must stay under the account's effective limit (global cap ${sendLimit.globalMb} MB; known provider or per-account limits may be stricter).${attachmentDirsNote(sendLimit.attachmentDirs)}`,
           ),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -184,7 +197,11 @@ export default function registerSendTools(
     async (params) => {
       try {
         const prepared = params.attachments?.length
-          ? await prepareAttachments(params.attachments, sendLimit.forAccount(params.account))
+          ? await prepareAttachments(
+              params.attachments,
+              sendLimit.forAccount(params.account),
+              sendLimit.attachmentDirs,
+            )
           : null;
         const result = await smtpService.replyToEmail(params.account, {
           ...params,

@@ -623,6 +623,12 @@ Attachment sizes on send/reply are checked against the configured limit before
 anything leaves your machine (see [Storing account secrets](#storing-account-secrets)
 for keeping credentials out of plaintext).
 
+By default `send_email` and `reply_email` can attach any file the server process
+can read. Set `attachment_dirs` under `[settings.send]` to limit them to files
+below the listed absolute directories, which is recommended for networked or
+containerised servers. Symlinks and `..` are resolved before the check. The
+setting covers the MCP tools; `--attach` on the command line is not restricted.
+
 ### Configuration
 
 Located at `$XDG_CONFIG_HOME/email-mcp/config.toml` (default: `~/.config/email-mcp/config.toml`). Validate it with `email-mcp config validate` (TOML syntax, schema, typo'd keys with did-you-mean, cross-setting consistency; exit 1 on errors — CI-friendly) and edit it interactively with `email-mcp config edit [section]` — every save validates first and backs up the previous file to `config.toml.bak`. Note: programmatic saves rewrite the file without TOML comments (the backup keeps them).
@@ -633,6 +639,7 @@ rate_limit = 10  # max emails per minute per account
 
 [settings.send]
 max_attachment_mb = 25  # global cap on the base64-encoded attachment total
+# attachment_dirs = ["/data/outbox"]  # only attach files below these directories (default: any readable file)
 save_to_sent = false    # file a copy of each sent message in the IMAP Sent folder
 
 [settings.attachments]
@@ -762,6 +769,7 @@ For single-account setups (overrides config file):
 | `MCP_EMAIL_SMTP_POOL_MAX_CONNECTIONS` | `1` | Max pooled SMTP connections |
 | `MCP_EMAIL_SMTP_POOL_MAX_MESSAGES` | `100` | Max messages per pooled connection |
 | `MCP_EMAIL_RATE_LIMIT` | `10` | Max sends per minute |
+| `MCP_EMAIL_SEND_ATTACHMENT_DIRS` | — | Comma-separated absolute directories the send tools may attach files from; unset allows any file the server can read |
 | `MCP_EMAIL_SEND_SAVE_TO_SENT` | `false` | `true` appends a copy of each sent message to the IMAP Sent folder |
 | `MCP_EMAIL_READ_ONLY` | `false` | `true` unregisters the mailbox-write tools (send, move, delete, labels, bulk). Calendar/Reminders writes, clipboard copy and config-writing tools stay available — it is a mailbox guard, not a global one. |
 | `MCP_EMAIL_SCHEDULER_SENT_RETENTION_DAYS` | `90` | Days of sent-email history to keep; `0` keeps everything |

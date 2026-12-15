@@ -518,6 +518,7 @@ describe('send settings mapping', () => {
       'MCP_EMAIL_IMAP_HOST',
       'MCP_EMAIL_SMTP_HOST',
       'MCP_EMAIL_SEND_MAX_ATTACHMENT_MB',
+      'MCP_EMAIL_SEND_ATTACHMENT_DIRS',
     ]) {
       delete process.env[k];
     }
@@ -529,15 +530,20 @@ describe('send settings mapping', () => {
     const config = await loadConfig(configPath);
     // save_to_sent defaults off: Gmail/Outlook file sent mail themselves, so
     // enabling it by default would show those users two copies.
-    expect(config.settings.send).toEqual({ maxAttachmentMb: 25, saveToSent: false });
+    expect(config.settings.send).toEqual({
+      maxAttachmentMb: 25,
+      attachmentDirs: [],
+      saveToSent: false,
+    });
 
     await fs.writeFile(
       configPath,
-      `${MINIMAL_TOML}\n[settings.send]\nmax_attachment_mb = 10\n`,
+      `${MINIMAL_TOML}\n[settings.send]\nmax_attachment_mb = 10\nattachment_dirs = ["/data/outbox"]\n`,
       'utf-8',
     );
     const custom = await loadConfig(configPath);
     expect(custom.settings.send.maxAttachmentMb).toBe(10);
+    expect(custom.settings.send.attachmentDirs).toEqual(['/data/outbox']);
   });
 
   it('maps a per-account max_attachment_mb to camelCase', async () => {
@@ -588,6 +594,18 @@ describe('send settings mapping', () => {
     const config = await loadConfig(path.join(tmpDir, 'nonexistent.toml'));
 
     expect(config.settings.send.maxAttachmentMb).toBe(5);
+  });
+
+  it('reads MCP_EMAIL_SEND_ATTACHMENT_DIRS as a comma-separated list in env mode', async () => {
+    process.env.MCP_EMAIL_ADDRESS = 'env@example.com';
+    process.env.MCP_EMAIL_PASSWORD = 'env-pass';
+    process.env.MCP_EMAIL_IMAP_HOST = 'imap.env.com';
+    process.env.MCP_EMAIL_SMTP_HOST = 'smtp.env.com';
+    process.env.MCP_EMAIL_SEND_ATTACHMENT_DIRS = '/data/outbox, /srv/share,';
+
+    const config = await loadConfig(path.join(tmpDir, 'nonexistent.toml'));
+
+    expect(config.settings.send.attachmentDirs).toEqual(['/data/outbox', '/srv/share']);
   });
 });
 

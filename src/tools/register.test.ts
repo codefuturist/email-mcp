@@ -42,7 +42,7 @@ import registerVerificationTools from './verification.tool.js';
 function createConfig(readOnly: boolean): AppConfig {
   return {
     settings: {
-      send: { maxAttachmentMb: 25, saveToSent: false },
+      send: { maxAttachmentMb: 25, attachmentDirs: [], saveToSent: false },
       attachments: { autoDownload: true },
       attachmentDownload: { allowedExtensions: ['pdf'], maxBytes: 25 * 1024 * 1024 },
       scheduler: { sentRetentionDays: 90 },

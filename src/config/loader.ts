@@ -90,6 +90,10 @@ function loadFromEnv(): RawAppConfig | null {
       },
       send: {
         max_attachment_mb: parseInt(process.env.MCP_EMAIL_SEND_MAX_ATTACHMENT_MB ?? '25', 10),
+        attachment_dirs: (process.env.MCP_EMAIL_SEND_ATTACHMENT_DIRS ?? '')
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean),
         save_to_sent: process.env.MCP_EMAIL_SEND_SAVE_TO_SENT === 'true',
       },
       attachments: {
@@ -354,6 +358,7 @@ function normalizeConfig(raw: RawAppConfig): AppConfig {
       },
       send: {
         maxAttachmentMb: raw.settings.send.max_attachment_mb,
+        attachmentDirs: raw.settings.send.attachment_dirs,
         saveToSent: raw.settings.send.save_to_sent,
       },
       attachments: {
@@ -617,8 +622,12 @@ read_only = false  # set to true to disable the mailbox-write tools
 # provider-side 552. Known providers (Gmail, Outlook, Proton, …) are capped
 # at their documented limit when it is stricter; set max_attachment_mb on an
 # individual [[accounts]] entry to override both for that account.
+# attachment_dirs limits which files the send tools may attach: only files
+# below these absolute directories (symlinks are resolved first). Empty (the
+# default) allows any file the server can read.
 # [settings.send]
 # max_attachment_mb = 25
+# attachment_dirs = ["/data/outbox"]
 
 # Inbound attachment handling. auto_download controls whether attachments are
 # saved locally as a side effect of calendar events created from emails

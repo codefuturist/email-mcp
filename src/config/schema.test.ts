@@ -210,7 +210,22 @@ describe('AppConfigFileSchema', () => {
 describe('send settings', () => {
   it('defaults max_attachment_mb to 25 when settings.send is absent', () => {
     const result = AppConfigFileSchema.parse({ accounts: [validAccount()] });
-    expect(result.settings.send).toEqual({ max_attachment_mb: 25, save_to_sent: false });
+    expect(result.settings.send).toEqual({
+      max_attachment_mb: 25,
+      attachment_dirs: [],
+      save_to_sent: false,
+    });
+  });
+
+  it('accepts absolute attachment_dirs and rejects relative ones', () => {
+    const parse = (dirs: string[]) =>
+      AppConfigFileSchema.parse({
+        accounts: [validAccount()],
+        settings: { send: { attachment_dirs: dirs } },
+      });
+    expect(parse(['/data/outbox']).settings.send.attachment_dirs).toEqual(['/data/outbox']);
+    expect(() => parse(['outbox'])).toThrow(/absolute/);
+    expect(() => parse([''])).toThrow(/absolute/);
   });
 
   it('accepts an explicit max_attachment_mb', () => {

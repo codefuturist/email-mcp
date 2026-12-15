@@ -541,7 +541,7 @@ async function addAccount(): Promise<void> {
         settings: {
           rate_limit: 10,
           read_only: false,
-          send: { max_attachment_mb: 25, save_to_sent: false },
+          send: { max_attachment_mb: 25, attachment_dirs: [], save_to_sent: false },
           attachments: { auto_download: true },
           attachment_download: {
             allowed_extensions: [...DEFAULT_ATTACHMENT_DOWNLOAD_ALLOWED_EXTENSIONS],

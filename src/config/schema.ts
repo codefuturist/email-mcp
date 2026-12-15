@@ -2,6 +2,7 @@
  * Zod schemas for configuration validation.
  */
 
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import {
   DEFAULT_ATTACHMENT_DOWNLOAD_ALLOWED_EXTENSIONS,
@@ -237,6 +238,15 @@ export const ServerConfigSchema = z.object({
 export const SendConfigSchema = z.object({
   max_attachment_mb: z.number().int().min(1).default(25),
   /**
+   * Directories the send tools may attach files from (empty = any readable
+   * file). Worth setting wherever the process can read more than the caller
+   * should be able to mail out, e.g. a container with mounted secrets.
+   * Absolute only: a relative entry would depend on the working directory.
+   */
+  attachment_dirs: z
+    .array(z.string().refine((dir) => isAbsolute(dir), 'must be an absolute path'))
+    .default(() => []),
+  /**
    * APPEND a copy of every sent message to the IMAP Sent folder.
    *
    * Off by default and deliberately so: Gmail and Outlook file sent mail
@@ -305,7 +315,10 @@ export const SettingsSchema = z.object({
       }) as z.infer<typeof VerificationConfigSchema>,
   ),
   send: SendConfigSchema.default(
-    () => ({ max_attachment_mb: 25, save_to_sent: false }) as z.infer<typeof SendConfigSchema>,
+    () =>
+      ({ max_attachment_mb: 25, attachment_dirs: [], save_to_sent: false }) as z.infer<
+        typeof SendConfigSchema
+      >,
   ),
   attachments: AttachmentsConfigSchema.default(
     () => ({ auto_download: true }) as z.infer<typeof AttachmentsConfigSchema>,
@@ -389,7 +402,7 @@ export const AppConfigFileSchema = z.object({
           sender_allowlist: [],
           sender_denylist: [],
         },
-        send: { max_attachment_mb: 25, save_to_sent: false },
+        send: { max_attachment_mb: 25, attachment_dirs: [], save_to_sent: false },
         attachments: { auto_download: true },
         attachment_download: {
           allowed_extensions: [...DEFAULT_ATTACHMENT_DOWNLOAD_ALLOWED_EXTENSIONS],
