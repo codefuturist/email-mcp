@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -125,5 +125,87 @@ describe('prepareAttachments', () => {
 
   it('rejects a directory path', async () => {
     await expect(prepareAttachments([dir], 25)).rejects.toThrow(/not a file/i);
+  });
+});
+
+describe('prepareAttachments with allowedDirs', () => {
+  let base: string;
+  let outbox: string;
+  let secret: string;
+
+  beforeEach(() => {
+    base = realpathSync(mkdtempSync(join(tmpdir(), 'att-dirs-')));
+    outbox = join(base, 'outbox');
+    mkdirSync(join(outbox, 'sub'), { recursive: true });
+    secret = join(base, 'secret.txt');
+    writeFileSync(secret, 'hunter2');
+  });
+  afterEach(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('accepts files at any depth below an allowed directory', async () => {
+    const top = join(outbox, 'a.txt');
+    const nested = join(outbox, 'sub', '..b.txt');
+    writeFileSync(top, 'a');
+    writeFileSync(nested, 'b');
+    const result = await prepareAttachments([top, { path: nested }], 25, [outbox]);
+    expect(result.attachments.map((a) => a.path)).toEqual([top, nested]);
+  });
+
+  it('rejects a file outside, in string and object form', async () => {
+    await expect(prepareAttachments([secret], 25, [outbox])).rejects.toThrow(/attachment_dirs/);
+    await expect(prepareAttachments([{ path: secret }], 25, [outbox])).rejects.toThrow(
+      /attachment_dirs/,
+    );
+  });
+
+  it('rejects traversal out of the directory', async () => {
+    await expect(
+      prepareAttachments([`${outbox}/sub/../../secret.txt`], 25, [outbox]),
+    ).rejects.toThrow(/attachment_dirs/);
+  });
+
+  it('rejects a sibling directory that shares the name prefix', async () => {
+    mkdirSync(`${outbox}-private`);
+    const p = join(`${outbox}-private`, 'x.txt');
+    writeFileSync(p, 'x');
+    await expect(prepareAttachments([p], 25, [outbox])).rejects.toThrow(/attachment_dirs/);
+  });
+
+  it('rejects a symlink inside the directory that points outside', async () => {
+    const link = join(outbox, 'innocent.txt');
+    symlinkSync(secret, link);
+    await expect(prepareAttachments([link], 25, [outbox])).rejects.toThrow(/attachment_dirs/);
+  });
+
+  it('works when the allowed directory is itself a symlink', async () => {
+    const alias = join(base, 'alias');
+    symlinkSync(outbox, alias);
+    writeFileSync(join(outbox, 'a.txt'), 'a');
+    const result = await prepareAttachments([join(alias, 'a.txt')], 25, [alias]);
+    // The resolved path is what gets sent, so the checked file is the sent file.
+    expect(result.attachments[0]!.path).toBe(join(outbox, 'a.txt'));
+    expect(result.attachments[0]!.filename).toBe('a.txt');
+  });
+
+  it('gives the same error for a missing file and an existing one outside', async () => {
+    const message = async (p: string) =>
+      prepareAttachments([p], 25, [outbox]).then(
+        () => 'resolved',
+        (err: Error) => err.message.replace(p, '<path>'),
+      );
+    expect(await message(join(base, 'missing.txt'))).toBe(await message(secret));
+  });
+
+  it('allows nothing when the configured directory does not exist', async () => {
+    await expect(prepareAttachments([secret], 25, [join(base, 'nope')])).rejects.toThrow(
+      /attachment_dirs/,
+    );
+  });
+
+  it('stays unrestricted when no directories are configured', async () => {
+    const result = await prepareAttachments([secret], 25, []);
+    expect(result.attachments[0]!.path).toBe(secret);
   });
 });

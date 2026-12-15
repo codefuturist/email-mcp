@@ -285,6 +285,13 @@ export const SETTINGS_SECTIONS: SectionDescriptor[] = [
         kind: 'int',
         schema: sendShape.max_attachment_mb,
       },
+      {
+        key: 'attachment_dirs',
+        label: 'Directories the send tools may attach from (absolute; empty = any file)',
+        kind: 'string-array',
+        schema: sendShape.attachment_dirs,
+        emptyLabel: '(any readable file)',
+      },
     ],
   },
   {

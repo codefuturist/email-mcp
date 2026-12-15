@@ -35,7 +35,7 @@ function fakeConfig(): AppConfig {
     settings: {
       rateLimit: 10,
       readOnly: false,
-      send: { saveToSent: false, maxAttachmentMb: 25 },
+      send: { saveToSent: false, maxAttachmentMb: 25, attachmentDirs: [] },
       attachments: { autoDownload: false },
       attachmentDownload: { allowedExtensions: ['pdf'], maxBytes: 25 * 1024 * 1024 },
     },

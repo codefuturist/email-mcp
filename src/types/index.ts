@@ -185,6 +185,8 @@ export interface SendConfig {
   /** APPEND a copy of each sent message to the IMAP Sent folder (opt-in). */
   saveToSent: boolean;
   maxAttachmentMb: number;
+  /** Directories the send tools may attach from; empty = unrestricted. */
+  attachmentDirs: string[];
 }
 
 /** Inbound attachment handling — see AttachmentsConfigSchema for scope. */

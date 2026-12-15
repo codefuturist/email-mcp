@@ -90,6 +90,7 @@ export default function registerAllTools(server: McpServer, services: AppService
     const globalMb = config.settings.send.maxAttachmentMb;
     registerSendTools(server, smtpService, {
       globalMb,
+      attachmentDirs: config.settings.send.attachmentDirs,
       forAccount: (name) => {
         const account = config.accounts.find((a) => a.name === name);
         return account ? resolveSendLimitMb(account, globalMb) : globalMb;
