@@ -159,9 +159,31 @@ export const PROVIDERS: ProviderConfig[] = [
     },
   },
   {
+    // GMX.com (international) documents its own servers:
+    // https://support.gmx.com/pop-imap/setup-emailprogram-fails.html
+    name: 'GMX.com',
+    maxAttachmentMb: 20,
+    domains: ['gmx.com'],
+    imap: {
+      host: 'imap.gmx.com',
+      port: 993,
+      tls: true,
+      starttls: false,
+      verifySsl: true,
+    },
+    smtp: {
+      host: 'mail.gmx.com',
+      port: 465,
+      tls: true,
+      starttls: false,
+      verifySsl: true,
+    },
+  },
+  {
+    // https://hilfe.gmx.net/pop-imap/imap/imap-serverdaten.html
     name: 'GMX',
     maxAttachmentMb: 20,
-    domains: ['gmx.com', 'gmx.de', 'gmx.net', 'gmx.at', 'gmx.ch'],
+    domains: ['gmx.de', 'gmx.net', 'gmx.at', 'gmx.ch'],
     imap: {
       host: 'imap.gmx.net',
       port: 993,
