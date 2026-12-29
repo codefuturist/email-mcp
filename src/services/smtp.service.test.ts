@@ -248,8 +248,8 @@ describe('saving a copy to the Sent folder', () => {
     });
   });
 
-  it('files a copy for replies too', async () => {
-    const { service, imap } = withImap(true);
+  it('keeps Bcc in the reply envelope and preserves the thread in the Sent copy', async () => {
+    const { service, imap, transport } = withImap(true);
     imap.fetchDraft = vi.fn();
     const imapWithOriginal = imap as unknown as Record<string, unknown>;
     imapWithOriginal.getEmail = vi.fn().mockResolvedValue({
@@ -258,16 +258,31 @@ describe('saving a copy to the Sent folder', () => {
       from: { address: 'them@x.test' },
       to: [{ address: 'test@example.com' }],
       cc: [],
-      references: [],
+      references: ['<first@x>'],
       date: 'Mon, 25 May 2026 16:11:00 +0200',
       bodyText: 'What do you think?',
     });
 
-    await service.replyToEmail('test', { emailId: '7', body: 'answer' });
+    await service.replyToEmail('test', {
+      emailId: '7',
+      body: 'answer',
+      bcc: ['hidden@example.test'],
+    });
 
+    expect(transport.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'them@x.test',
+        bcc: 'hidden@example.test',
+        inReplyTo: '<orig@x>',
+        references: '<first@x> <orig@x>',
+      }),
+    );
     expect(imap.appendToSent).toHaveBeenCalledTimes(1);
     const [, raw] = imap.appendToSent.mock.calls[0]!;
-    expect((raw as Buffer).toString('utf-8')).toContain('In-Reply-To: <orig@x>');
+    const message = (raw as Buffer).toString('utf-8');
+    expect(message).toContain('In-Reply-To: <orig@x>');
+    expect(message).toContain('References: <first@x> <orig@x>');
+    expect(message).not.toContain('hidden@example.test');
   });
 
   function withDraft(imap: ReturnType<typeof withImap>['imap']) {

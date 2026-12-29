@@ -162,6 +162,7 @@ export default class SmtpService {
       mailbox?: string;
       body: string;
       replyAll?: boolean;
+      bcc?: string[];
       html?: boolean;
       attachments?: PreparedAttachment[];
       /**
@@ -223,6 +224,7 @@ export default class SmtpService {
       from: account.fullName ? `"${account.fullName}" <${account.email}>` : account.email,
       to: to.join(', '),
       cc: cc.length > 0 ? cc.join(', ') : undefined,
+      bcc: options.bcc?.join(', '),
       subject,
       inReplyTo: original.messageId,
       references: references.join(' '),

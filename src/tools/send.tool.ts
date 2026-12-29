@@ -162,6 +162,7 @@ export default function registerSendTools(
         mailbox: z.string().default('INBOX').describe('Mailbox where the original email is'),
         body: z.string().describe('Reply body content'),
         replyAll: z.boolean().default(false).describe('Reply to all recipients'),
+        bcc: z.array(z.string().email()).optional().describe('Blind-copy recipients'),
         html: z.boolean().default(false).describe('Send as HTML'),
         quoteOriginal: z
           .boolean()

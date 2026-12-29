@@ -1284,7 +1284,7 @@ residue is omitted: **no preview beats a misleading one**.
 | Tool | Description |
 |------|-------------|
 | `send_email` | Send a new email (plain text or HTML, CC/BCC) |
-| `reply_email` | Reply with proper threading (In-Reply-To, References) |
+| `reply_email` | Reply with proper threading (In-Reply-To, References) and optional `bcc` |
 | `forward_email` | Forward with original content quoted |
 | `save_draft` | Save an email draft to the Drafts folder |
 | `send_draft` | Send an existing draft and remove from Drafts |
