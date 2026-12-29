@@ -44,6 +44,19 @@ async function ensureLogDir(): Promise<void> {
   await fs.mkdir(path.dirname(AUDIT_LOG_PATH), { recursive: true });
 }
 
+/** Refuse SMTP submission if we cannot open the audit log for append. */
+async function checkWritable(): Promise<void> {
+  try {
+    await ensureLogDir();
+    const file = await fs.open(AUDIT_LOG_PATH, 'a', 0o600);
+    await file.close();
+  } catch (error) {
+    throw new Error('Cannot open the audit log for writing. No SMTP submission attempted.', {
+      cause: error,
+    });
+  }
+}
+
 /**
  * Append a single audit entry to the log file.
  * Creates the directory and file if they don't exist.
@@ -70,6 +83,16 @@ async function log(
   await fs.appendFile(AUDIT_LOG_PATH, line, 'utf-8');
 }
 
-const audit = { log, AUDIT_LOG_PATH } as const;
+/** An audit failure must not replace a known SMTP result or its original error. */
+async function logWithWarning(...args: Parameters<typeof log>): Promise<string> {
+  try {
+    await log(...args);
+    return '';
+  } catch {
+    return '\n⚠️ Could not write the audit log.';
+  }
+}
+
+const audit = { log, checkWritable, logWithWarning, AUDIT_LOG_PATH } as const;
 
 export default audit;

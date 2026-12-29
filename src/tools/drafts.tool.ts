@@ -112,9 +112,15 @@ export default function registerDraftTools(
     },
     async ({ account, id, mailbox }) => {
       try {
+        await audit.checkWritable();
         const result = await smtpService.sendDraft(account, id, mailbox);
 
-        await audit.log('send_draft', account, { id, mailbox }, 'ok');
+        const auditWarning = await audit.logWithWarning(
+          'send_draft',
+          account,
+          { id, mailbox },
+          'ok',
+        );
 
         return {
           content: [
@@ -124,19 +130,25 @@ export default function registerDraftTools(
                 result.sentCopy?.kind === 'failed'
                   ? 'Draft kept (the Sent-copy APPEND failed).'
                   : 'Draft removed from folder.'
-              }${sentCopyNote(result.sentCopy)}`,
+              }${sentCopyNote(result.sentCopy)}${auditWarning}`,
             },
           ],
         };
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        await audit.log('send_draft', account, { id, mailbox }, 'error', errMsg);
+        const auditWarning = await audit.logWithWarning(
+          'send_draft',
+          account,
+          { id, mailbox },
+          'error',
+          errMsg,
+        );
         return {
           isError: true,
           content: [
             {
               type: 'text' as const,
-              text: `Failed to send draft: ${errMsg}`,
+              text: `Failed to send draft: ${errMsg}${auditWarning}`,
             },
           ],
         };
