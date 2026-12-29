@@ -1214,6 +1214,11 @@ report the outcome in their result's `sentCopy` field: `{kind: "filed", path}`,
 `{kind: "skipped"}` (setting off, or Gmail's own capture), or
 `{kind: "failed", error}`.
 
+These four tools check that the audit log can be opened before submitting
+mail to SMTP. If the audit write fails after submission, the response
+preserves the SMTP result and includes an audit warning. A successful send
+with a warning and a `Message-ID` should not be retried.
+
 Outbound HTML (`html: true`) is sent as `multipart/alternative` with a
 generated plain-text alternative. Forwards quote the original as converted
 text; pass `html: true` to `forward_email` to also carry the original HTML.

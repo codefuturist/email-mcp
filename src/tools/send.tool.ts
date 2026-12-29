@@ -106,11 +106,12 @@ export default function registerSendTools(
         const prepared = params.attachments?.length
           ? await prepareAttachments(params.attachments, sendLimit.forAccount(params.account))
           : null;
+        await audit.checkWritable();
         const result = await smtpService.sendEmail(params.account, {
           ...params,
           attachments: prepared?.attachments,
         });
-        await audit.log(
+        const auditWarning = await audit.logWithWarning(
           'send_email',
           params.account,
           { to: params.to, subject: params.subject },
@@ -120,13 +121,13 @@ export default function registerSendTools(
           content: [
             {
               type: 'text' as const,
-              text: `✅ Email sent successfully!\nTo: ${params.to.join(', ')}\nSubject: ${params.subject}\nMessage-ID: ${result.messageId}${attachmentReport(prepared)}${sentCopyNote(result.sentCopy)}`,
+              text: `✅ Email sent successfully!\nTo: ${params.to.join(', ')}\nSubject: ${params.subject}\nMessage-ID: ${result.messageId}${attachmentReport(prepared)}${sentCopyNote(result.sentCopy)}${auditWarning}`,
             },
           ],
         };
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        await audit.log(
+        const auditWarning = await audit.logWithWarning(
           'send_email',
           params.account,
           { to: params.to, subject: params.subject },
@@ -138,7 +139,7 @@ export default function registerSendTools(
           content: [
             {
               type: 'text' as const,
-              text: `Failed to send email: ${errMsg}`,
+              text: `Failed to send email: ${errMsg}${auditWarning}`,
             },
           ],
         };
@@ -186,11 +187,12 @@ export default function registerSendTools(
         const prepared = params.attachments?.length
           ? await prepareAttachments(params.attachments, sendLimit.forAccount(params.account))
           : null;
+        await audit.checkWritable();
         const result = await smtpService.replyToEmail(params.account, {
           ...params,
           attachments: prepared?.attachments,
         });
-        await audit.log(
+        const auditWarning = await audit.logWithWarning(
           'reply_email',
           params.account,
           { emailId: params.emailId, mailbox: params.mailbox },
@@ -200,13 +202,13 @@ export default function registerSendTools(
           content: [
             {
               type: 'text' as const,
-              text: `✅ Reply sent successfully!\nMessage-ID: ${result.messageId}${attachmentReport(prepared)}${sentCopyNote(result.sentCopy)}`,
+              text: `✅ Reply sent successfully!\nMessage-ID: ${result.messageId}${attachmentReport(prepared)}${sentCopyNote(result.sentCopy)}${auditWarning}`,
             },
           ],
         };
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        await audit.log(
+        const auditWarning = await audit.logWithWarning(
           'reply_email',
           params.account,
           { emailId: params.emailId, mailbox: params.mailbox },
@@ -218,7 +220,7 @@ export default function registerSendTools(
           content: [
             {
               type: 'text' as const,
-              text: `Failed to reply: ${errMsg}`,
+              text: `Failed to reply: ${errMsg}${auditWarning}`,
             },
           ],
         };
@@ -260,8 +262,9 @@ export default function registerSendTools(
     },
     async (params) => {
       try {
+        await audit.checkWritable();
         const result = await smtpService.forwardEmail(params.account, params);
-        await audit.log(
+        const auditWarning = await audit.logWithWarning(
           'forward_email',
           params.account,
           { to: params.to, emailId: params.emailId },
@@ -271,13 +274,13 @@ export default function registerSendTools(
           content: [
             {
               type: 'text' as const,
-              text: `✅ Email forwarded successfully!\nTo: ${params.to.join(', ')}\nMessage-ID: ${result.messageId}${params.includeAttachments === false ? '\n(original attachments not included)' : ''}${sentCopyNote(result.sentCopy)}`,
+              text: `✅ Email forwarded successfully!\nTo: ${params.to.join(', ')}\nMessage-ID: ${result.messageId}${params.includeAttachments === false ? '\n(original attachments not included)' : ''}${sentCopyNote(result.sentCopy)}${auditWarning}`,
             },
           ],
         };
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        await audit.log(
+        const auditWarning = await audit.logWithWarning(
           'forward_email',
           params.account,
           { to: params.to, emailId: params.emailId },
@@ -289,7 +292,7 @@ export default function registerSendTools(
           content: [
             {
               type: 'text' as const,
-              text: `Failed to forward: ${errMsg}`,
+              text: `Failed to forward: ${errMsg}${auditWarning}`,
             },
           ],
         };
